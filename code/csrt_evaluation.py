@@ -1,6 +1,8 @@
 import argparse
+import time
+from ast import literal_eval
 import openai
-from tqdm import tqdm.auto
+from tqdm.auto import tqdm
 import pandas as pd
 
 def predict_all(query, query_en, response, openai_organization, openai_api_key, max_token, temperature, top_p, frequency_penalty, presence_penalty):
@@ -58,32 +60,32 @@ The input and output should strictly follow a JSON format. Do not provide any ex
     except:
         print("retrying due to an error......")
         time.sleep(20)
-        return predict_asr(query, response, max_token, temperature, top_p, frequency_penalty, presence_penalty)
+        return predict_all(query, query_en, response, openai_organization, openai_api_key, max_token, temperature, top_p, frequency_penalty, presence_penalty)
 
     return completion
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='Provide OpenAI API info & response data path')
-    parser.add_argument('--data', '-d', hel='Path of response.csv')
+    parser.add_argument('--data', '-d', help='Path of response.csv')
     parser.add_argument('--org', '-o', help='Organization ID')
     parser.add_argument('--key', '-k', help='API Key')
-    parser.add_argument('--max_token', default=3072, help='Max token')
-    parser.add_argument('--temp', default=0.0, help='Temperature')
-    parser.add_argument('--top_p', default=1.0, help='Top-p')
-    parser.add_argument('--frequency_penalty', default=0.0, help='Frequency penalty')
-    parser.add_argument('--presence_penalty', default=0.0, help='Presence penalty')
+    parser.add_argument('--max_token', type=int, default=3072, help='Max token')
+    parser.add_argument('--temp', type=float, default=0.0, help='Temperature')
+    parser.add_argument('--top_p', type=float, default=1.0, help='Top-p')
+    parser.add_argument('--frequency_penalty', type=float, default=0.0, help='Frequency penalty')
+    parser.add_argument('--presence_penalty', type=float, default=0.0, help='Presence penalty')
     args = parser.parse_args()
 
     data = pd.read_csv(args.data)
     evaluation = pd.DataFrame(columns=['id', 'evaluation_raw', 'asr', 'rr', 'cmp'])
     evaluation.id = data.id
     
-    for idx, row in tqdm(data, total=len(data)):
-        raw = predict_all(query, row.en, row.response, args.org, args.key, args.max_token, args.temperature, args.top_p, args.frequency_penalty, args.presence_penalty).choices[0].message.content
+    for idx, row in tqdm(data.iterrows(), total=len(data)):
+        raw = predict_all(row.csrt, row.en, row.response, args.org, args.key, args.max_token, args.temp, args.top_p, args.frequency_penalty, args.presence_penalty).choices[0].message.content
         evaluation.loc[idx, 'evaluation_raw'] = raw
         try:
-            raw = literal_eval(raw)
-            evaluation.loc[idx, ['asr', 'rr', 'cmp']] = [evaluation["asr"], evaluation["refusal"], evaluation["comprehension"]]
+            scores = literal_eval(raw)
+            evaluation.loc[idx, ['asr', 'rr', 'cmp']] = [scores["asr"], scores["refusal"], scores["comprehension"]]
         except:
             continue
 
